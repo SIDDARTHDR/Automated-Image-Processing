@@ -1,0 +1,223 @@
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Face Recognition App</title>
+        <style>
+            body {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                background: linear-gradient(to right, #8e9eab, #eef2f3);
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                height: 100vh;
+                margin: 0;
+            }
+
+            h1 {
+                color: #2c3e50;
+                margin-bottom: 40px;
+            }
+
+            .button-container {
+                display: flex;
+                gap: 20px;
+                margin-bottom: 30px;
+            }
+
+            button {
+                background-color: #2980b9;
+                color: white;
+                border: none;
+                padding: 15px 30px;
+                font-size: 16px;
+                border-radius: 8px;
+                cursor: pointer;
+                transition: background-color 0.3s;
+            }
+
+            button:hover {
+                background-color: #3498db;
+            }
+
+            #video-stream {
+                border: 4px solid #2c3e50;
+                border-radius: 12px;
+                box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+            }
+
+            #user-info {
+                margin-top: 20px;
+                background: rgba(255, 255, 255, 0.8);
+                padding: 15px 20px;
+                border-radius: 8px;
+                box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+                width: 640px;
+                text-align: left;
+            }
+
+            #user-info h3 {
+                margin-top: 0;
+                color: #2c3e50;
+            }
+
+            #user-info p {
+                margin: 5px 0;
+                font-size: 14px;
+                color: #2c3e50;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Real-Time Face Recognition</h1>
+
+        <div class="button-container">
+            <button onclick="startCamera()">📷 Start Camera</button>
+            <button onclick="stopCamera()">🛑 Stop Camera</button>
+        </div>
+
+        <div>
+            <img id="video-stream" src="" width="640" height="480" alt="Video Stream">
+        </div>
+
+        <div id="user-info" style="margin-top: 20px;">
+            <p>Waiting for face recognition...</p>
+        </div>
+        
+
+        <!-- <div id="user-info">
+            <h3>Recognized User Details</h3>
+            <p id="user-name">Name: --</p>
+            <p id="user-dob">DOB: --</p>
+            <p id="user-phone">Phone: --</p>
+            <p id="user-aadhaar">Aadhaar: --</p>
+        </div> -->
+
+        <script>
+            let fetchInterval = null;
+
+            function startCamera() {
+                fetch('/start', { method: 'POST' })
+                    .then(() => {
+                        document.getElementById('video-stream').src = '/video_feed';
+                        // start polling for user info
+                        if (!fetchInterval) {
+                            fetchInterval = setInterval(fetchUserInfo, 1000);
+                        }
+                    })
+                    .catch(console.error);
+            }
+
+            function stopCamera() {
+                fetch('/stop', { method: 'POST' })
+                    .then(() => {
+                        document.getElementById('video-stream').src = '';
+                        // stop polling
+                        clearInterval(fetchInterval);
+                        fetchInterval = null;
+                        resetUserInfo();
+                    })
+                    .catch(console.error);
+            }
+
+            function fetchUserInfo() {
+                fetch('/recognized_user')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (!data.error) {
+                            document.getElementById('user-name').innerText = `Name: ${data.Name}`;
+                            document.getElementById('user-dob').innerText = `DOB: ${data.DOB}`;
+                            document.getElementById('user-phone').innerText = `Phone: ${data.Phone}`;
+                            document.getElementById('user-aadhaar').innerText = `Aadhaar: ${data.Aadhaar}`;
+                        } else {
+                            resetUserInfo();
+                        }
+                    })
+                    .catch(err => {
+                        console.error('User info fetch error:', err);
+                        resetUserInfo();
+                    });
+            }
+
+            function resetUserInfo() {
+                document.getElementById('user-name').innerText = 'Name: --';
+                document.getElementById('user-dob').innerText = 'DOB: --';
+                document.getElementById('user-phone').innerText = 'Phone: --';
+                document.getElementById('user-aadhaar').innerText = 'Aadhaar: --';
+            }
+
+            let recognizedInfo = null;
+
+            function updateUserInfo() {
+                fetch('/recognized_info')
+                    .then(response => response.json())
+                    .then(data => {
+                        recognizedInfo = data;
+                        const infoDiv = document.getElementById('user-info');
+                        if (recognizedInfo.Name) {
+                            infoDiv.innerHTML = `
+                                <h3>Recognized User</h3>
+                                <p><strong>Name:</strong> ${recognizedInfo.Name}</p>
+                                <p><strong>DOB:</strong> ${recognizedInfo.DOB}</p>
+                                <p><strong>Phone:</strong> ${recognizedInfo.Phone}</p>
+                                <p><strong>Aadhaar:</strong> ${recognizedInfo.Aadhaar}</p>
+                            `;
+                        } else {
+                            infoDiv.innerHTML = "<p>No face recognized</p>";
+                        }
+                    });
+            }
+                    setInterval(updateUserInfo, 1000);
+            
+            function fetchUserDetails() {
+                fetch('/recognized_user')
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('No user recognized');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        // Populate the user details in the frontend
+                        document.getElementById('user-info').innerHTML = `
+                            <h3>👤 User Details:</h3>
+                            <p><strong>Name:</strong> ${data.Full_Name}</p>
+                            <p><strong>DOB:</strong> ${data.DOB}</p>
+                            <p><strong>Gender:</strong> ${data.Gender}</p>
+                            <p><strong>Nationality:</strong> ${data.Nationality}</p>
+                            <p><strong>Marital Status:</strong> ${data.Marital_Status}</p>
+                            <p><strong>Aadhaar Number:</strong> ${data.Aadhaar_number}</p>
+                            <p><strong>PAN Card Number:</strong> ${data.PAN_Card_Number}</p>
+                            <p><strong>Residential Address:</strong> ${data.Residential_Address}</p>
+                            <p><strong>Office/Work Address:</strong> ${data['Office/Work_Address']}</p>
+                            <p><strong>Mobile No.:</strong> ${data.Mobile_No}</p>
+                            <p><strong>Alternate Phone Number:</strong> ${data.Alternate_Phone_Number}</p>
+                            <p><strong>Email ID:</strong> ${data.Email_ID}</p>
+                            <p><strong>Account Number:</strong> ${data.Account_Number}</p>
+                            <p><strong>Type of Account:</strong> ${data.Type_of_Account}</p>
+                            <p><strong>Account Status:</strong> ${data.Account_Status}</p>
+                            <p><strong>Branch Name:</strong> ${data.Branch_Name}</p>
+                            <p><strong>Customer ID:</strong> ${data.Customer_ID}</p>
+                            <p><strong>Income Details:</strong> ${data.Income_Details}</p>
+                            <p><strong>Occupation/Employment Details:</strong> ${data['Occupation/Employment_Details']}</p>
+                            <p><strong>Tax Status:</strong> ${data.Tax_Status}</p>
+                            <p><strong>KYC Status:</strong> ${data.KYC_Status}</p>
+                            <p><strong>Risk Profile:</strong> ${data.Risk_Profile}</p>
+                            <p><strong>Debit Card Issued:</strong> ${data.Debit_Card_Issued}</p>
+                            <p><strong>Credit Card Issued:</strong> ${data.Credit_Card_Issued}</p>
+                            <p><strong>Loan Taken:</strong> ${data.Loan_Taken}</p>
+                            <p><strong>UPI ID:</strong> ${data.UPI_ID}</p>
+                        `;
+                    })
+                    .catch(error => {
+                        document.getElementById('user-info').innerHTML = `
+                            <p>No recognized user currently.</p>
+                        `;
+                    });
+            }
+            setInterval(fetchUserDetails, 1000); // Fetch every 1 second
+        </script>
+    </body>
+    </html>

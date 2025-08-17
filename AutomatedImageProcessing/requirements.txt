@@ -1,0 +1,7 @@
+Flask
+opencv-python
+torch
+numpy
+facenet-pytorch
+Pillow
+scikit-learn
